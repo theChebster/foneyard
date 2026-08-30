@@ -139,7 +139,7 @@ export default function OwnersApp() {
 }
 
 function toShopColumns(form) {
-  return { name: form.shopName, location: form.location, whatsapp: form.whatsapp, phone: form.phone };
+  return { shop_name: form.shopName, location: form.location, whatsapp: form.whatsapp, phone: form.phone };
 }
 
 function stashPending(form) {
