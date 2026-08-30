@@ -40,6 +40,28 @@ export async function incrementListingViews(id) {
   if (error) throw error;
 }
 
+/** Uploads a single image file from the owner's device to Storage and returns its public URL. */
+export async function uploadListingImage(shopId, file) {
+  const ext = file.name.split(".").pop() || "jpg";
+  const path = `${shopId}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await supabase.storage.from("listing-images").upload(path, file, {
+    cacheControl: "3600",
+    upsert: false,
+  });
+  if (error) throw error;
+  const { data } = supabase.storage.from("listing-images").getPublicUrl(path);
+  return data.publicUrl;
+}
+
+/** Deletes a previously-uploaded listing image given its public URL. */
+export async function deleteListingImage(publicUrl) {
+  const marker = "/listing-images/";
+  const idx = publicUrl.indexOf(marker);
+  if (idx === -1) return; // not one of our storage URLs — nothing to clean up
+  const path = publicUrl.slice(idx + marker.length);
+  await supabase.storage.from("listing-images").remove([path]);
+}
+
 function toSnake(f) {
   const out = {};
   if ("name" in f) out.name = f.name;

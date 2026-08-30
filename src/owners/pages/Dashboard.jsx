@@ -3,17 +3,50 @@ import Button from "../../shared/components/Button.jsx";
 import Badge from "../../shared/components/Badge.jsx";
 import Field from "../../shared/components/Field.jsx";
 import { CONDITIONS, inputStyle } from "../../shared/utils/constants.js";
+import { uploadListingImage, deleteListingImage } from "../../shared/data/listings.js";
 
 export default function Dashboard({ shop, listings, saveListing, deleteListing, updateShop, logout }) {
   const [tab, setTab] = useState("listings");
-  const empty = { name: "", price: "", condition: CONDITIONS[0], specs: "", warranty: "", stockQty: 1, images: [""], negotiable: false };
+  const empty = { name: "", price: "", condition: CONDITIONS[0], specs: "", warranty: "", stockQty: 1, images: [], negotiable: false };
   const [form, setForm] = useState(empty);
   const [editingId, setEditingId] = useState(null);
   const [bulk, setBulk] = useState("");
   const [announcement, setAnnouncement] = useState(shop.announcement || "");
+  const [uploading, setUploading] = useState(false);
+  const [imgErr, setImgErr] = useState("");
 
-  const startEdit = (l) => { setForm({ ...l, images: l.images?.length ? l.images : [""] }); setEditingId(l.id); setTab("add"); };
-  const resetForm = () => { setForm(empty); setEditingId(null); };
+  const startEdit = (l) => { setForm({ ...l, images: l.images || [] }); setEditingId(l.id); setTab("add"); };
+  const resetForm = () => { setForm(empty); setEditingId(null); setImgErr(""); };
+
+  const handleFiles = async (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = ""; // allow picking the same file again later
+    if (!files.length) return;
+    const room = 8 - form.images.length;
+    if (room <= 0) { setImgErr("You can only add up to 8 photos."); return; }
+    const toUpload = files.slice(0, room);
+    setImgErr("");
+    setUploading(true);
+    try {
+      const urls = [];
+      for (const file of toUpload) {
+        if (!file.type.startsWith("image/")) continue;
+        if (file.size > 5 * 1024 * 1024) { setImgErr("Each photo must be under 5MB."); continue; }
+        const url = await uploadListingImage(shop.id, file);
+        urls.push(url);
+      }
+      setForm((f) => ({ ...f, images: [...f.images, ...urls] }));
+    } catch (err) {
+      setImgErr(err.message || "Upload failed — try again.");
+    }
+    setUploading(false);
+  };
+
+  const removeImage = async (i) => {
+    const url = form.images[i];
+    setForm((f) => ({ ...f, images: f.images.filter((_, idx) => idx !== i) }));
+    try { await deleteListingImage(url); } catch (err) { /* file may already be gone — ignore */ }
+  };
 
   const submit = async () => {
     if (!form.name || !form.price) return;
@@ -100,11 +133,28 @@ export default function Dashboard({ shop, listings, saveListing, deleteListing, 
           <Field label="Specs"><input style={inputStyle} value={form.specs} onChange={(e) => setForm({ ...form, specs: e.target.value })} placeholder="128GB, 8GB RAM, Snapdragon 8 Gen 2" /></Field>
           <Field label="Warranty"><input style={inputStyle} value={form.warranty} onChange={(e) => setForm({ ...form, warranty: e.target.value })} placeholder="6 months shop warranty" /></Field>
           <Field label="Stock quantity"><input style={inputStyle} type="number" value={form.stockQty} onChange={(e) => setForm({ ...form, stockQty: e.target.value })} /></Field>
-          <Field label="Image URLs (up to 8)">
-            {form.images.map((img, i) => (
-              <input key={i} style={{ ...inputStyle, marginBottom: 6 }} value={img} placeholder="https://..." onChange={(e) => { const imgs = [...form.images]; imgs[i] = e.target.value; setForm({ ...form, images: imgs }); }} />
-            ))}
-            {form.images.length < 8 && <Button variant="ghost" onClick={() => setForm({ ...form, images: [...form.images, ""] })}>+ Add another image</Button>}
+          <Field label="Photos (up to 8)" hint="Upload straight from your device — JPG/PNG, up to 5MB each">
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+              {form.images.map((img, i) => (
+                <div key={img + i} style={{ position: "relative", width: 72, height: 72 }}>
+                  <img src={img} alt="" style={{ width: 72, height: 72, objectFit: "cover", borderRadius: 8, border: "1px solid var(--line)" }} />
+                  <button
+                    type="button"
+                    onClick={() => removeImage(i)}
+                    style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: "50%", border: "none", background: "var(--danger)", color: "#fff", fontSize: 12, cursor: "pointer", lineHeight: "20px" }}
+                  >×</button>
+                </div>
+              ))}
+            </div>
+            {form.images.length < 8 && (
+              <label style={{ display: "inline-block" }}>
+                <input type="file" accept="image/*" multiple onChange={handleFiles} disabled={uploading} style={{ display: "none" }} />
+                <span style={{ display: "inline-block", padding: "8px 14px", borderRadius: 8, border: "1px dashed var(--line)", fontSize: 13, fontWeight: 600, color: "var(--ink-soft)", cursor: uploading ? "default" : "pointer" }}>
+                  {uploading ? "Uploading…" : "+ Choose photos from device"}
+                </span>
+              </label>
+            )}
+            {imgErr && <div style={{ color: "var(--danger)", fontSize: 12.5, marginTop: 6, fontWeight: 600 }}>{imgErr}</div>}
           </Field>
           <label style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 18, fontSize: 14 }}>
             <input type="checkbox" checked={form.negotiable} onChange={(e) => setForm({ ...form, negotiable: e.target.checked })} /> Price is negotiable
