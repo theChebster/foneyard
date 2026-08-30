@@ -3,7 +3,7 @@ import Button from "../../shared/components/Button.jsx";
 import Field from "../../shared/components/Field.jsx";
 import { inputStyle } from "../../shared/utils/constants.js";
 
-export default function AuthPage({ onLogin, onSignup, initialMode = "signup" }) {
+export default function AuthPage({ onLogin, onSignup, onVerifyCode, onResendCode, initialMode = "signup" }) {
   const [mode, setMode] = useState(initialMode);
   const [form, setForm] = useState({ shopName: "", location: "", whatsapp: "", phone: "", email: "", password: "" });
   const [step, setStep] = useState("form"); // form | confirm
@@ -11,6 +11,8 @@ export default function AuthPage({ onLogin, onSignup, initialMode = "signup" }) 
   const [attempts, setAttempts] = useState(0);
   const [locked, setLocked] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState("");
+  const [resent, setResent] = useState(false);
 
   const update = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -52,13 +54,28 @@ export default function AuthPage({ onLogin, onSignup, initialMode = "signup" }) 
     setBusy(false);
   };
 
-  const confirmAndSignIn = async () => {
-    setBusy(true);
+  const submitCode = async () => {
+    const cleaned = code.trim();
+    if (!/^\d{6}$/.test(cleaned)) { setErr("Enter the 6-digit code from your email."); return; }
     setErr("");
+    setBusy(true);
     try {
-      await onLogin(form.email, form.password);
+      await onVerifyCode(form.email, cleaned);
     } catch (e) {
-      setErr("Not confirmed yet — click the link in the email we sent you, then try again.");
+      setErr(e.message || "That code didn't work — check it and try again.");
+    }
+    setBusy(false);
+  };
+
+  const resendCode = async () => {
+    setErr("");
+    setBusy(true);
+    try {
+      await onResendCode(form.email);
+      setResent(true);
+      setTimeout(() => setResent(false), 5000);
+    } catch (e) {
+      setErr(e.message || "Couldn't resend the code. Try again shortly.");
     }
     setBusy(false);
   };
@@ -158,12 +175,24 @@ export default function AuthPage({ onLogin, onSignup, initialMode = "signup" }) 
         {mode === "signup" && step === "confirm" && (
           <div>
             <div style={{ fontSize: 14, marginBottom: 14, color: "var(--ink-soft)", lineHeight: 1.6, background: "var(--cream)", border: "1px solid var(--line)", borderRadius: 10, padding: 12 }}>
-              We've sent a confirmation link to <strong style={{ color: "var(--ink)" }}>{form.email}</strong>. Click it, then come back here and continue.
+              We've sent a 6-digit code to <strong style={{ color: "var(--ink)" }}>{form.email}</strong>. Enter it below to confirm your shop.
             </div>
+            <Field label="Confirmation code">
+              <input
+                style={{ ...inputStyle, letterSpacing: "0.3em", fontSize: 18, textAlign: "center" }}
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="000000"
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              />
+            </Field>
             {err && <div style={{ color: "var(--danger)", fontSize: 13, marginBottom: 10, fontWeight: 600 }}>{err}</div>}
-            <Button onClick={confirmAndSignIn} disabled={busy} style={{ width: "100%" }}>{busy ? "Checking…" : "I've confirmed — continue"}</Button>
-            <div style={{ textAlign: "center", marginTop: 14 }}>
+            {resent && <div style={{ color: "var(--teal)", fontSize: 13, marginBottom: 10, fontWeight: 600 }}>New code sent — check your inbox.</div>}
+            <Button onClick={submitCode} disabled={busy} style={{ width: "100%" }}>{busy ? "Verifying…" : "Verify and open my shop"}</Button>
+            <div style={{ display: "flex", justifyContent: "space-between", marginTop: 14 }}>
               <span style={{ fontSize: 12.5, color: "var(--ink-soft)", cursor: "pointer" }} onClick={() => setStep("form")}>← Edit details</span>
+              <span style={{ fontSize: 12.5, color: "var(--gold-dark)", fontWeight: 700, cursor: busy ? "default" : "pointer" }} onClick={busy ? undefined : resendCode}>Resend code</span>
             </div>
           </div>
         )}

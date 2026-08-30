@@ -6,6 +6,19 @@ export async function signUp(email, password) {
   return { session: data.session, user: data.user, needsEmailConfirm: !data.session };
 }
 
+/** Verifies the 6-digit code emailed to the user after signUp(). Returns a real session on success. */
+export async function verifySignupCode(email, code) {
+  const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: "signup" });
+  if (error) throw error;
+  return data;
+}
+
+/** Re-sends the signup confirmation email (new 6-digit code) if the user didn't get it or it expired. */
+export async function resendSignupCode(email) {
+  const { error } = await supabase.auth.resend({ type: "signup", email });
+  if (error) throw error;
+}
+
 export async function signIn(email, password) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;

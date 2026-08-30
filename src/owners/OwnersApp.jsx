@@ -4,7 +4,7 @@ import AuthPage from "./pages/AuthPage.jsx";
 import Welcome from "./pages/Welcome.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 
-import { signUp, signIn, signOut, getSession, ensureProfile } from "../shared/data/auth.js";
+import { signUp, signIn, signOut, getSession, ensureProfile, verifySignupCode, resendSignupCode } from "../shared/data/auth.js";
 import { fetchShopById, updateShop as updateShopRow } from "../shared/data/shops.js";
 import { fetchListingsByShop, createListing, updateListing, deleteListing as deleteListingRow } from "../shared/data/listings.js";
 
@@ -61,6 +61,19 @@ export default function OwnersApp() {
     return { needsEmailConfirm: false };
   };
 
+  const onVerifyCode = async (email, code) => {
+    const { user } = await verifySignupCode(email, code);
+    const pending = readPending(email);
+    await ensureProfile(user.id, user.email, pending ? toShopColumns(pending) : {});
+    clearPending();
+    const shop = await fetchShopById(user.id);
+    await enterAsShop(shop);
+  };
+
+  const onResendCode = async (email) => {
+    await resendSignupCode(email);
+  };
+
   const onLogin = async (email, password) => {
     const { user } = await signIn(email, password);
     const shop = await resolveShopForUser(user);
@@ -109,7 +122,7 @@ export default function OwnersApp() {
         </div>
       </div>
 
-      {stage === "login" && <AuthPage initialMode="signup" onLogin={onLogin} onSignup={onSignup} />}
+      {stage === "login" && <AuthPage initialMode="signup" onLogin={onLogin} onSignup={onSignup} onVerifyCode={onVerifyCode} onResendCode={onResendCode} />}
       {stage === "welcome" && session && <Welcome shop={session} updateShop={updateShop} onDone={() => setStage("dashboard")} />}
       {stage === "dashboard" && session && (
         <Dashboard
