@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { Analytics } from '@vercel/analytics/react';
 
 import AuthPage from "./pages/AuthPage.jsx";
 import Welcome from "./pages/Welcome.jsx";
@@ -134,6 +135,7 @@ export default function OwnersApp() {
           logout={logout}
         />
       )}
+      <Analytics />
     </div>
   );
 }
