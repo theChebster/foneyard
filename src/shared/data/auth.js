@@ -6,17 +6,20 @@ export async function signUp(email, password) {
   return { session: data.session, user: data.user, needsEmailConfirm: !data.session };
 }
 
-/** Verifies the 6-digit code emailed to the user after signUp(). Returns a real session on success. */
-export async function verifySignupCode(email, code) {
-  const { data, error } = await supabase.auth.verifyOtp({ email, token: code, type: "signup" });
-  if (error) throw error;
+/** Assigns a code from the verification_codes pool and emails it via the send-verification-code Edge Function. */
+export async function sendVerificationCode(email, userId) {
+  const { data, error } = await supabase.functions.invoke("send-verification-code", { body: { email, userId } });
+  if (error) throw new Error(data?.error || error.message || "Couldn't send the code.");
+  if (data?.error) throw new Error(data.error);
   return data;
 }
 
-/** Re-sends the signup confirmation email (new 6-digit code) if the user didn't get it or it expired. */
-export async function resendSignupCode(email) {
-  const { error } = await supabase.auth.resend({ type: "signup", email });
-  if (error) throw error;
+/** Checks a code the user typed in against the pool, via the verify-code Edge Function. */
+export async function verifySignupCode(email, userId, code) {
+  const { data, error } = await supabase.functions.invoke("verify-code", { body: { email, userId, code } });
+  if (error) throw new Error(data?.error || error.message || "That code didn't work.");
+  if (data?.error) throw new Error(data.error);
+  return data;
 }
 
 export async function signIn(email, password) {

@@ -60,7 +60,7 @@ export default function AuthPage({ onLogin, onSignup, onVerifyCode, onResendCode
     setErr("");
     setBusy(true);
     try {
-      await onVerifyCode(form.email, cleaned);
+      await onVerifyCode(form.email, form.password, cleaned);
     } catch (e) {
       setErr(e.message || "That code didn't work — check it and try again.");
     }

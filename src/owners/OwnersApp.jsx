@@ -4,7 +4,7 @@ import AuthPage from "./pages/AuthPage.jsx";
 import Welcome from "./pages/Welcome.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 
-import { signUp, signIn, signOut, getSession, ensureProfile, verifySignupCode, resendSignupCode } from "../shared/data/auth.js";
+import { signUp, signIn, signOut, getSession, ensureProfile, sendVerificationCode, verifySignupCode } from "../shared/data/auth.js";
 import { fetchShopById, updateShop as updateShopRow } from "../shared/data/shops.js";
 import { fetchListingsByShop, createListing, updateListing, deleteListing as deleteListingRow } from "../shared/data/listings.js";
 
@@ -50,28 +50,28 @@ export default function OwnersApp() {
   }
 
   const onSignup = async (form) => {
-    const { session: authSession, user, needsEmailConfirm } = await signUp(form.email, form.password);
-    if (needsEmailConfirm) {
-      stashPending(form);
-      return { needsEmailConfirm: true };
-    }
-    await ensureProfile(user.id, user.email, toShopColumns(form));
-    const shop = await fetchShopById(user.id);
-    await enterAsShop(shop);
-    return { needsEmailConfirm: false };
+    const { user } = await signUp(form.email, form.password);
+    await signOut(); // don't let Supabase's own auto-session grant access before our code is verified
+    stashPending({ ...form, userId: user.id });
+    await sendVerificationCode(form.email, user.id);
+    return { needsEmailConfirm: true };
   };
 
-  const onVerifyCode = async (email, code) => {
-    const { user } = await verifySignupCode(email, code);
+  const onVerifyCode = async (email, password, code) => {
     const pending = readPending(email);
-    await ensureProfile(user.id, user.email, pending ? toShopColumns(pending) : {});
+    if (!pending?.userId) throw new Error("That signup session expired — please sign up again.");
+    await verifySignupCode(email, pending.userId, code);
+    const { user } = await signIn(email, password);
+    await ensureProfile(user.id, user.email, toShopColumns(pending));
     clearPending();
     const shop = await fetchShopById(user.id);
     await enterAsShop(shop);
   };
 
   const onResendCode = async (email) => {
-    await resendSignupCode(email);
+    const pending = readPending(email);
+    if (!pending?.userId) throw new Error("That signup session expired — please sign up again.");
+    await sendVerificationCode(email, pending.userId);
   };
 
   const onLogin = async (email, password) => {

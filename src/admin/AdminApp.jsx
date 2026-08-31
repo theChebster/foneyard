@@ -5,7 +5,7 @@ import ShopsTab from "./pages/ShopsTab.jsx";
 import ReportsTab from "./pages/ReportsTab.jsx";
 import FeedbackTab from "./pages/FeedbackTab.jsx";
 
-import { signUp, signIn, signOut, getSession, ensureProfile, getMyRole, verifySignupCode, resendSignupCode } from "../shared/data/auth.js";
+import { signUp, signIn, signOut, getSession, ensureProfile, getMyRole, sendVerificationCode, verifySignupCode } from "../shared/data/auth.js";
 import { fetchAllShopsForAdmin, updateShop as updateShopRow, deleteShop as deleteShopRow } from "../shared/data/shops.js";
 import { fetchAllListings, deleteListingsByShop } from "../shared/data/listings.js";
 import { fetchReports, resolveReport, dismissReport } from "../shared/data/reports.js";
@@ -59,21 +59,21 @@ export default function AdminApp() {
   };
 
   const onSignup = async (email, password) => {
-    const { user, needsEmailConfirm } = await signUp(email, password);
-    if (!needsEmailConfirm) {
-      await ensureProfile(user.id, user.email, { role: "admin" });
-    }
-    return { needsEmailConfirm };
+    const { user } = await signUp(email, password);
+    await signOut(); // don't let Supabase's own auto-session grant access before our code is verified
+    await sendVerificationCode(email, user.id);
+    return { needsEmailConfirm: true, userId: user.id };
   };
 
-  const onVerifyCode = async (email, code) => {
-    const { user } = await verifySignupCode(email, code);
+  const onVerifyCode = async (email, password, userId, code) => {
+    await verifySignupCode(email, userId, code);
+    const { user } = await signIn(email, password);
     await ensureProfile(user.id, user.email, { role: "admin" });
     await tryEnter(user.id);
   };
 
-  const onResendCode = async (email) => {
-    await resendSignupCode(email);
+  const onResendCode = async (email, userId) => {
+    await sendVerificationCode(email, userId);
   };
 
   const logout = async () => { await signOut(); setStage("gate"); setNotAdminMessage(""); };

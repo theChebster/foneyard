@@ -11,6 +11,7 @@ export default function AdminAuth({ onLogin, onSignup, onVerifyCode, onResendCod
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState("");
   const [resent, setResent] = useState(false);
+  const [pendingUserId, setPendingUserId] = useState(null);
 
   const submitLogin = async () => {
     if (!email || !password) { setErr("Enter your email and password."); return; }
@@ -31,7 +32,7 @@ export default function AdminAuth({ onLogin, onSignup, onVerifyCode, onResendCod
     setBusy(true);
     try {
       const result = await onSignup(email, password);
-      if (result?.needsEmailConfirm) setMode("confirm"); else setMode("login");
+      if (result?.needsEmailConfirm) { setPendingUserId(result.userId); setMode("confirm"); } else setMode("login");
     } catch (e) {
       setErr(e.message || "Couldn't create the account.");
     }
@@ -44,7 +45,7 @@ export default function AdminAuth({ onLogin, onSignup, onVerifyCode, onResendCod
     setErr("");
     setBusy(true);
     try {
-      await onVerifyCode(email, cleaned);
+      await onVerifyCode(email, password, pendingUserId, cleaned);
     } catch (e) {
       setErr(e.message || "That code didn't work — check it and try again.");
     }
@@ -55,7 +56,7 @@ export default function AdminAuth({ onLogin, onSignup, onVerifyCode, onResendCod
     setErr("");
     setBusy(true);
     try {
-      await onResendCode(email);
+      await onResendCode(email, pendingUserId);
       setResent(true);
       setTimeout(() => setResent(false), 5000);
     } catch (e) {
