@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { Analytics } from '@vercel/analytics/react';
 import Button from "../shared/components/Button.jsx";
 import AdminAuth from "./pages/AdminAuth.jsx";
 import ShopsTab from "./pages/ShopsTab.jsx";
@@ -119,6 +120,7 @@ export default function AdminApp() {
       {tab === "feedback" && (
         <FeedbackTab comments={comments} onDelete={onDeleteComment} />
       )}
+      <Analytics />
     </div>
   );
 }

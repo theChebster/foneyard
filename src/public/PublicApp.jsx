@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { Analytics } from '@vercel/analytics/react';
 
 import Nav from "./components/Nav.jsx";
 import Home from "./pages/Home.jsx";
@@ -120,6 +121,7 @@ export default function PublicApp() {
       {view.name === "compare" && <ComparePage listings={listings} compareIds={compareIds} toggleCompare={toggleCompare} />}
       {view.name === "comments" && <CommentsHub comments={comments} addComment={addComment} />}
       {view.name === "faq" && <FAQ />}
+      <Analytics />
     </div>
   );
 }
